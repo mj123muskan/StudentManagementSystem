@@ -11,6 +11,9 @@ import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.autoconfigure.web.servlet.WebMvcTest;
 import org.springframework.boot.test.mock.mockito.MockBean;
+import org.springframework.data.domain.Page;
+import org.springframework.data.domain.PageImpl;
+import org.springframework.data.domain.Pageable;
 import org.springframework.http.MediaType;
 import org.springframework.test.web.servlet.MockMvc;
 
@@ -19,6 +22,7 @@ import java.util.List;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.ArgumentMatchers.eq;
 import static org.mockito.Mockito.when;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.delete;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.put;
@@ -109,14 +113,36 @@ class StudentControllerTest {
     }
 
     @Test
-    void getAllStudents_returns200() throws Exception {
-        when(studentService.getAllStudentsWithSubjects()).thenReturn(List.of(
+    void getStudent_returns200() throws Exception {
+        when(studentService.getStudent(1L))
+                .thenReturn(new StudentResponse(1L, "Alice", "alice@example.com", 20, List.of()));
+
+        mockMvc.perform(get("/api/students/1"))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.id").value(1))
+                .andExpect(jsonPath("$.name").value("Alice"));
+    }
+
+    @Test
+    void unassignSubject_returns200() throws Exception {
+        when(studentService.unassignSubject(1L, 2L))
+                .thenReturn(new StudentResponse(1L, "Alice", "alice@example.com", 20, List.of()));
+
+        mockMvc.perform(delete("/api/students/1/subjects/2"))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.subjects").isEmpty());
+    }
+
+    @Test
+    void getAllStudents_returnsPagedModel() throws Exception {
+        Page<StudentResponse> page = new PageImpl<>(List.of(
                 new StudentResponse(1L, "Alice", "alice@example.com", 20,
                         List.of(new SubjectResponse(2L, "Math", "MATH101")))));
+        when(studentService.getAllStudentsWithSubjects(any(Pageable.class))).thenReturn(page);
 
         mockMvc.perform(get("/api/students"))
                 .andExpect(status().isOk())
-                .andExpect(jsonPath("$[0].name").value("Alice"))
-                .andExpect(jsonPath("$[0].subjects[0].code").value("MATH101"));
+                .andExpect(jsonPath("$.content[0].name").value("Alice"))
+                .andExpect(jsonPath("$.content[0].subjects[0].code").value("MATH101"));
     }
 }

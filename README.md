@@ -6,7 +6,10 @@ A Spring Boot + JPA service for managing students, subjects, and their assignmen
 
 - Java 21, Spring Boot 3.3.x (Spring Web, Spring Data JPA, Bean Validation)
 - Database: **PostgreSQL by default**; an in-memory **H2** quick-start profile is also provided
-- Tests: JUnit 5 + Mockito + Spring MockMvc (run on H2 — no database setup needed)
+- Schema migrations: **Flyway** (`db/migration`); Hibernate is `validate`-only
+- API docs: **OpenAPI / Swagger UI** (springdoc) at `/swagger-ui.html`
+- Tests: JUnit 5 + Mockito + Spring MockMvc, plus a `@DataJpaTest` integration test
+  (all run on H2 — no database setup needed)
 
 ## Architecture (layered)
 
@@ -43,8 +46,9 @@ DB_USERNAME=postgres DB_PASSWORD=secret \
 mvn spring-boot:run
 ```
 
-Hibernate auto-creates the `student`, `subject`, and `student_subject` tables
-(`spring.jpa.hibernate.ddl-auto=update`).
+**Flyway** runs the migrations in `src/main/resources/db/migration` on startup to
+create the `student`, `subject`, and `student_subject` tables. Hibernate is set to
+`ddl-auto=validate`, so it only checks the entity mappings against that schema.
 
 ### Quick start — H2 (no database to install)
 
@@ -63,16 +67,31 @@ The test suite uses H2, so it needs no running database:
 mvn test
 ```
 
+## API documentation (Swagger)
+
+With the app running, interactive docs are available at:
+
+- Swagger UI: <http://localhost:8080/swagger-ui.html>
+- OpenAPI spec: <http://localhost:8080/v3/api-docs>
+
 ## APIs
 
-| Method | Path                                         | Description                                          |
-|--------|----------------------------------------------|------------------------------------------------------|
-| POST   | `/api/students`                              | Add a new student                                    |
-| PUT    | `/api/students/{studentId}`                  | Update a student                                      |
-| POST   | `/api/students/{studentId}/subjects/{subjectId}` | Assign a subject to a student (writes xref)      |
-| GET    | `/api/students`                              | List students with their subjects                    |
-| POST   | `/api/subjects`                              | Add a new subject                                    |
-| DELETE | `/api/subjects/{subjectId}`                  | Delete a subject (blocked if assigned to a student)  |
+| Method | Path                                             | Description                                          |
+|--------|--------------------------------------------------|------------------------------------------------------|
+| POST   | `/api/students`                                  | Add a new student                                    |
+| PUT    | `/api/students/{studentId}`                      | Update a student                                     |
+| GET    | `/api/students/{studentId}`                      | Get a single student with their subjects             |
+| GET    | `/api/students`                                  | List students with subjects (**paginated**)          |
+| POST   | `/api/students/{studentId}/subjects/{subjectId}` | Assign a subject to a student (writes xref)          |
+| DELETE | `/api/students/{studentId}/subjects/{subjectId}` | Unassign a subject from a student (removes xref)     |
+| POST   | `/api/subjects`                                  | Add a new subject                                    |
+| DELETE | `/api/subjects/{subjectId}`                      | Delete a subject (blocked if assigned to a student)  |
+
+The list endpoint is paginated via standard `?page=&size=&sort=` params, e.g.
+`GET /api/students?page=0&size=20&sort=id`. It returns a page object with `content`
+and `page` metadata (`size`, `number`, `totalElements`, `totalPages`). To keep
+DB-level pagination correct, the subjects collection is loaded lazily and batched
+(`@BatchSize`) rather than join-fetched.
 
 ### Example requests
 
@@ -90,8 +109,14 @@ curl -X POST localhost:8080/api/subjects \
 # Assign subject 1 to student 1
 curl -X POST localhost:8080/api/students/1/subjects/1
 
-# List students with subjects
-curl localhost:8080/api/students
+# Get a single student with subjects
+curl localhost:8080/api/students/1
+
+# List students with subjects (paginated)
+curl "localhost:8080/api/students?page=0&size=20&sort=id"
+
+# Unassign subject 1 from student 1
+curl -X DELETE localhost:8080/api/students/1/subjects/1
 
 # Delete a subject (409 if assigned to any student)
 curl -X DELETE localhost:8080/api/subjects/1
@@ -99,7 +124,8 @@ curl -X DELETE localhost:8080/api/subjects/1
 
 ## Behavior notes
 
-- Duplicate student email / subject name → `409 Conflict`.
+- Duplicate student email / subject name/code → `409 Conflict` (with a
+  `DataIntegrityViolationException` backstop in case of a concurrent insert race).
 - Unknown student/subject id → `404 Not Found`.
-- Invalid request body (blank name, bad email, negative age) → `400 Bad Request`.
+- Invalid request body (blank name/code, bad email, negative age) → `400 Bad Request`.
 - Deleting a subject assigned to any student → `409 Conflict` (deletion blocked).

@@ -45,9 +45,9 @@ class SubjectServiceImplTest {
 
         SubjectResponse response = subjectService.addSubject(request);
 
-        assertThat(response.getId()).isEqualTo(10L);
-        assertThat(response.getName()).isEqualTo("Math");
-        assertThat(response.getCode()).isEqualTo("MATH101");
+        assertThat(response.id()).isEqualTo(10L);
+        assertThat(response.name()).isEqualTo("Math");
+        assertThat(response.code()).isEqualTo("MATH101");
     }
 
     @Test

@@ -2,34 +2,12 @@ package student.managementsystem.dto;
 
 import jakarta.validation.constraints.NotBlank;
 
-public class SubjectRequest {
+public record SubjectRequest(
 
-    @NotBlank(message = "name is required")
-    private String name;
+        @NotBlank(message = "name is required")
+        String name,
 
-    private String code;
-
-    public SubjectRequest() {
-    }
-
-    public SubjectRequest(String name, String code) {
-        this.name = name;
-        this.code = code;
-    }
-
-    public String getName() {
-        return name;
-    }
-
-    public void setName(String name) {
-        this.name = name;
-    }
-
-    public String getCode() {
-        return code;
-    }
-
-    public void setCode(String code) {
-        this.code = code;
-    }
+        @NotBlank(message = "code is required")
+        String code
+) {
 }

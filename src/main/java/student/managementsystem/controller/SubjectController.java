@@ -3,6 +3,8 @@ package student.managementsystem.controller;
 import student.managementsystem.dto.SubjectRequest;
 import student.managementsystem.dto.SubjectResponse;
 import student.managementsystem.service.SubjectService;
+import io.swagger.v3.oas.annotations.Operation;
+import io.swagger.v3.oas.annotations.tags.Tag;
 import jakarta.validation.Valid;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
@@ -15,6 +17,7 @@ import org.springframework.web.bind.annotation.RestController;
 
 @RestController
 @RequestMapping("/api/subjects")
+@Tag(name = "Subjects", description = "Manage subjects")
 public class SubjectController {
 
     private final SubjectService subjectService;
@@ -23,13 +26,13 @@ public class SubjectController {
         this.subjectService = subjectService;
     }
 
-    /** add a new subject. */
+    @Operation(summary = "Add a new subject")
     @PostMapping
     public ResponseEntity<SubjectResponse> addSubject(@Valid @RequestBody SubjectRequest request) {
         return ResponseEntity.status(HttpStatus.CREATED).body(subjectService.addSubject(request));
     }
 
-    /** delete a subject */
+    @Operation(summary = "Delete a subject (blocked with 409 if assigned to any student)")
     @DeleteMapping("/{subjectId}")
     public ResponseEntity<Void> deleteSubject(@PathVariable Long subjectId) {
         subjectService.deleteSubject(subjectId);

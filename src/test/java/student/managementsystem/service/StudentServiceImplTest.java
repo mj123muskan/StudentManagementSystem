@@ -14,6 +14,10 @@ import org.junit.jupiter.api.extension.ExtendWith;
 import org.mockito.InjectMocks;
 import org.mockito.Mock;
 import org.mockito.junit.jupiter.MockitoExtension;
+import org.springframework.data.domain.Page;
+import org.springframework.data.domain.PageImpl;
+import org.springframework.data.domain.PageRequest;
+import org.springframework.data.domain.Pageable;
 
 import java.util.List;
 import java.util.Optional;
@@ -49,9 +53,9 @@ class StudentServiceImplTest {
 
         StudentResponse response = studentService.addStudent(request);
 
-        assertThat(response.getId()).isEqualTo(1L);
-        assertThat(response.getName()).isEqualTo("Alice");
-        assertThat(response.getEmail()).isEqualTo("alice@example.com");
+        assertThat(response.id()).isEqualTo(1L);
+        assertThat(response.name()).isEqualTo("Alice");
+        assertThat(response.email()).isEqualTo("alice@example.com");
         verify(studentRepository).save(any(Student.class));
     }
 
@@ -76,9 +80,9 @@ class StudentServiceImplTest {
         StudentResponse response =
                 studentService.updateStudent(5L, new StudentRequest("New", "new@example.com", 21));
 
-        assertThat(response.getName()).isEqualTo("New");
-        assertThat(response.getEmail()).isEqualTo("new@example.com");
-        assertThat(response.getAge()).isEqualTo(21);
+        assertThat(response.name()).isEqualTo("New");
+        assertThat(response.email()).isEqualTo("new@example.com");
+        assertThat(response.age()).isEqualTo(21);
     }
 
     @Test
@@ -87,6 +91,26 @@ class StudentServiceImplTest {
 
         assertThatThrownBy(() ->
                 studentService.updateStudent(99L, new StudentRequest("X", "x@example.com", 20)))
+                .isInstanceOf(ResourceNotFoundException.class);
+    }
+
+    @Test
+    void getStudent_returnsResponse() {
+        Student student = new Student("Alice", "alice@example.com", 20);
+        student.setId(1L);
+        when(studentRepository.findById(1L)).thenReturn(Optional.of(student));
+
+        StudentResponse response = studentService.getStudent(1L);
+
+        assertThat(response.id()).isEqualTo(1L);
+        assertThat(response.name()).isEqualTo("Alice");
+    }
+
+    @Test
+    void getStudent_notFound_throws() {
+        when(studentRepository.findById(99L)).thenReturn(Optional.empty());
+
+        assertThatThrownBy(() -> studentService.getStudent(99L))
                 .isInstanceOf(ResourceNotFoundException.class);
     }
 
@@ -103,8 +127,8 @@ class StudentServiceImplTest {
 
         StudentResponse response = studentService.assignSubject(1L, 2L);
 
-        assertThat(response.getSubjects()).hasSize(1);
-        assertThat(response.getSubjects().get(0).getName()).isEqualTo("Math");
+        assertThat(response.subjects()).hasSize(1);
+        assertThat(response.subjects().get(0).name()).isEqualTo("Math");
     }
 
     @Test
@@ -119,15 +143,33 @@ class StudentServiceImplTest {
     }
 
     @Test
+    void unassignSubject_removesSubjectFromStudent() {
+        Student student = new Student("Alice", "alice@example.com", 20);
+        student.setId(1L);
+        Subject subject = new Subject("Math", "MATH101");
+        subject.setId(2L);
+        student.addSubject(subject);
+
+        when(studentRepository.findById(1L)).thenReturn(Optional.of(student));
+        when(subjectRepository.findById(2L)).thenReturn(Optional.of(subject));
+        when(studentRepository.save(any(Student.class))).thenAnswer(i -> i.getArgument(0));
+
+        StudentResponse response = studentService.unassignSubject(1L, 2L);
+
+        assertThat(response.subjects()).isEmpty();
+    }
+
+    @Test
     void getAllStudentsWithSubjects_mapsSubjects() {
         Student student = new Student("Alice", "alice@example.com", 20);
         student.setId(1L);
         student.getSubjects().add(new Subject("Math", "MATH101"));
-        when(studentRepository.findAll()).thenReturn(List.of(student));
+        Pageable pageable = PageRequest.of(0, 20);
+        when(studentRepository.findAll(pageable)).thenReturn(new PageImpl<>(List.of(student)));
 
-        List<StudentResponse> result = studentService.getAllStudentsWithSubjects();
+        Page<StudentResponse> result = studentService.getAllStudentsWithSubjects(pageable);
 
-        assertThat(result).hasSize(1);
-        assertThat(result.get(0).getSubjects()).hasSize(1);
+        assertThat(result.getContent()).hasSize(1);
+        assertThat(result.getContent().get(0).subjects()).hasSize(1);
     }
 }

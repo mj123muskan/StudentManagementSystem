@@ -9,11 +9,10 @@ import student.managementsystem.exception.ResourceNotFoundException;
 import student.managementsystem.repository.StudentRepository;
 import student.managementsystem.repository.SubjectRepository;
 import student.managementsystem.service.StudentService;
+import org.springframework.data.domain.Page;
+import org.springframework.data.domain.Pageable;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
-
-import java.util.List;
-import java.util.stream.Collectors;
 
 @Service
 public class StudentServiceImpl implements StudentService {
@@ -29,10 +28,10 @@ public class StudentServiceImpl implements StudentService {
     @Override
     @Transactional
     public StudentResponse addStudent(StudentRequest request) {
-        if (studentRepository.existsByEmail(request.getEmail())) {
-            throw new DuplicateResourceException("Student already exists with email: " + request.getEmail());
+        if (studentRepository.existsByEmail(request.email())) {
+            throw new DuplicateResourceException("Student already exists with email: " + request.email());
         }
-        Student student = new Student(request.getName(), request.getEmail(), request.getAge());
+        Student student = new Student(request.name(), request.email(), request.age());
         return StudentResponse.from(studentRepository.save(student));
     }
 
@@ -42,15 +41,23 @@ public class StudentServiceImpl implements StudentService {
         Student student = studentRepository.findById(studentId)
                 .orElseThrow(() -> new ResourceNotFoundException("Student not found with id: " + studentId));
 
-        if (!student.getEmail().equals(request.getEmail())
-                && studentRepository.existsByEmail(request.getEmail())) {
-            throw new DuplicateResourceException("Student already exists with email: " + request.getEmail());
+        if (!student.getEmail().equals(request.email())
+                && studentRepository.existsByEmail(request.email())) {
+            throw new DuplicateResourceException("Student already exists with email: " + request.email());
         }
 
-        student.setName(request.getName());
-        student.setEmail(request.getEmail());
-        student.setAge(request.getAge());
+        student.setName(request.name());
+        student.setEmail(request.email());
+        student.setAge(request.age());
         return StudentResponse.from(studentRepository.save(student));
+    }
+
+    @Override
+    @Transactional(readOnly = true)
+    public StudentResponse getStudent(Long studentId) {
+        Student student = studentRepository.findById(studentId)
+                .orElseThrow(() -> new ResourceNotFoundException("Student not found with id: " + studentId));
+        return StudentResponse.from(student);
     }
 
     @Override
@@ -66,10 +73,22 @@ public class StudentServiceImpl implements StudentService {
     }
 
     @Override
+    @Transactional
+    public StudentResponse unassignSubject(Long studentId, Long subjectId) {
+        Student student = studentRepository.findById(studentId)
+                .orElseThrow(() -> new ResourceNotFoundException("Student not found with id: " + studentId));
+        Subject subject = subjectRepository.findById(subjectId)
+                .orElseThrow(() -> new ResourceNotFoundException("Subject not found with id: " + subjectId));
+
+        student.removeSubject(subject);
+        return StudentResponse.from(studentRepository.save(student));
+    }
+
+    @Override
     @Transactional(readOnly = true)
-    public List<StudentResponse> getAllStudentsWithSubjects() {
-        return studentRepository.findAll().stream()
-                .map(StudentResponse::from)
-                .collect(Collectors.toList());
+    public Page<StudentResponse> getAllStudentsWithSubjects(Pageable pageable) {
+        // Map to DTO inside the transaction so the lazy (batched) subjects load
+        // here, not during JSON serialization (which would be outside the session).
+        return studentRepository.findAll(pageable).map(StudentResponse::from);
     }
 }

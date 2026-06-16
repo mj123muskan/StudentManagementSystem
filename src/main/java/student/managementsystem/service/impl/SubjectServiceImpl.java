@@ -23,10 +23,10 @@ public class SubjectServiceImpl implements SubjectService {
     @Override
     @Transactional
     public SubjectResponse addSubject(SubjectRequest request) {
-        if (subjectRepository.existsByName(request.getName())) {
-            throw new DuplicateResourceException("Subject already exists with name: " + request.getName());
+        if (subjectRepository.existsByName(request.name())) {
+            throw new DuplicateResourceException("Subject already exists with name: " + request.name());
         }
-        Subject subject = new Subject(request.getName(), request.getCode());
+        Subject subject = new Subject(request.name(), request.code());
         return SubjectResponse.from(subjectRepository.save(subject));
     }
 

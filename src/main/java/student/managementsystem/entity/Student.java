@@ -11,6 +11,7 @@ import jakarta.persistence.JoinColumn;
 import jakarta.persistence.JoinTable;
 import jakarta.persistence.ManyToMany;
 import jakarta.persistence.Table;
+import org.hibernate.annotations.BatchSize;
 
 import java.util.HashSet;
 import java.util.Set;
@@ -34,7 +35,13 @@ public class Student {
     /**
      * Subjects assigned to this student, modelled through the
      * {@code student_subject} cross-reference (xref) table.
+     *
+     * <p>Loaded lazily and batched: when a page of students is serialized, Hibernate
+     * loads their subjects in a few {@code IN (...)} queries instead of one-per-student
+     * (N+1). This is why the paginated query does not join-fetch the collection —
+     * join-fetch + pagination forces Hibernate to paginate in memory.
      */
+    @BatchSize(size = 50)
     @ManyToMany(fetch = FetchType.LAZY, cascade = {CascadeType.PERSIST, CascadeType.MERGE})
     @JoinTable(
             name = "student_subject",
@@ -55,6 +62,11 @@ public class Student {
     public void addSubject(Subject subject) {
         this.subjects.add(subject);
         subject.getStudents().add(this);
+    }
+
+    public void removeSubject(Subject subject) {
+        this.subjects.remove(subject);
+        subject.getStudents().remove(this);
     }
 
     public Long getId() {

@@ -2,8 +2,8 @@ package student.managementsystem.service;
 
 import student.managementsystem.dto.StudentRequest;
 import student.managementsystem.dto.StudentResponse;
-
-import java.util.List;
+import org.springframework.data.domain.Page;
+import org.springframework.data.domain.Pageable;
 
 public interface StudentService {
 
@@ -11,7 +11,11 @@ public interface StudentService {
 
     StudentResponse updateStudent(Long studentId, StudentRequest request);
 
+    StudentResponse getStudent(Long studentId);
+
     StudentResponse assignSubject(Long studentId, Long subjectId);
 
-    List<StudentResponse> getAllStudentsWithSubjects();
+    StudentResponse unassignSubject(Long studentId, Long subjectId);
+
+    Page<StudentResponse> getAllStudentsWithSubjects(Pageable pageable);
 }
