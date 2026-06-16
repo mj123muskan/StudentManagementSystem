@@ -1,5 +1,6 @@
 package student.managementsystem.exception;
 
+import org.springframework.dao.DataIntegrityViolationException;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
 import org.springframework.web.bind.MethodArgumentNotValidException;
@@ -27,6 +28,17 @@ public class GlobalExceptionHandler {
     @ExceptionHandler(SubjectInUseException.class)
     public ResponseEntity<Map<String, Object>> handleSubjectInUse(SubjectInUseException ex) {
         return build(HttpStatus.CONFLICT, ex.getMessage());
+    }
+
+    /**
+     * Backstop for the check-then-insert race in addStudent/addSubject: if two
+     * concurrent requests pass the existsBy* pre-check, the DB unique constraint
+     * still rejects the duplicate. Map that to 409 instead of a raw 500.
+     */
+    @ExceptionHandler(DataIntegrityViolationException.class)
+    public ResponseEntity<Map<String, Object>> handleDataIntegrity(DataIntegrityViolationException ex) {
+        return build(HttpStatus.CONFLICT,
+                "Operation violates a data integrity constraint (e.g. a duplicate or referenced value)");
     }
 
     @ExceptionHandler(MethodArgumentNotValidException.class)

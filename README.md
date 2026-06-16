@@ -4,9 +4,9 @@ A Spring Boot + JPA service for managing students, subjects, and their assignmen
 
 ## Tech stack
 
-- Java 17, Spring Boot 3.3.x (Spring Web, Spring Data JPA, Bean Validation)
-- Database: PostgreSQL (prod profile) / H2 in-memory (default, runs out of the box)
-- Tests: JUnit 5 + Mockito + Spring MockMvc
+- Java 21, Spring Boot 3.3.x (Spring Web, Spring Data JPA, Bean Validation)
+- Database: **PostgreSQL by default**; an in-memory **H2** quick-start profile is also provided
+- Tests: JUnit 5 + Mockito + Spring MockMvc (run on H2 — no database setup needed)
 
 ## Architecture (layered)
 
@@ -24,21 +24,40 @@ The many-to-many relationship between students and subjects is stored in the
 
 ## Run
 
-Default (H2, no setup needed):
+### Default — PostgreSQL
+
+The default configuration (`application.properties`) connects to PostgreSQL, so a
+running Postgres instance is required. Create the database first:
 
 ```bash
+createdb student_management        # or: psql -c "CREATE DATABASE student_management;"
 mvn spring-boot:run
 ```
 
-Against PostgreSQL:
+Connection defaults to `jdbc:postgresql://localhost:5432/student_management`
+(user `postgres`, password `postgres`). Override without editing files via env vars:
 
 ```bash
-# create a database named student_management, then:
-mvn spring-boot:run -Dspring-boot.run.profiles=postgres
-# credentials overridable via DB_URL / DB_USERNAME / DB_PASSWORD env vars
+DB_URL=jdbc:postgresql://localhost:5432/student_management \
+DB_USERNAME=postgres DB_PASSWORD=secret \
+mvn spring-boot:run
+```
+
+Hibernate auto-creates the `student`, `subject`, and `student_subject` tables
+(`spring.jpa.hibernate.ddl-auto=update`).
+
+### Quick start — H2 (no database to install)
+
+To run without setting up Postgres, activate the `h2` profile (in-memory database):
+
+```bash
+mvn spring-boot:run -Dspring-boot.run.profiles=h2
+# H2 web console: http://localhost:8080/h2-console (JDBC URL jdbc:h2:mem:student_management)
 ```
 
 ## Run tests
+
+The test suite uses H2, so it needs no running database:
 
 ```bash
 mvn test

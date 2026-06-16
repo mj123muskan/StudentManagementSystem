@@ -6,6 +6,7 @@ import student.managementsystem.dto.SubjectResponse;
 import student.managementsystem.exception.ResourceNotFoundException;
 import student.managementsystem.service.StudentService;
 import com.fasterxml.jackson.databind.ObjectMapper;
+import org.springframework.dao.DataIntegrityViolationException;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.autoconfigure.web.servlet.WebMvcTest;
@@ -48,6 +49,20 @@ class StudentControllerTest {
                 .andExpect(status().isCreated())
                 .andExpect(jsonPath("$.id").value(1))
                 .andExpect(jsonPath("$.name").value("Alice"));
+    }
+
+    @Test
+    void addStudent_dataIntegrityViolation_returns409() throws Exception {
+        // Backstop for the check-then-insert race: DB unique constraint fires
+        // after the existsByEmail pre-check -> should surface as 409, not 500.
+        StudentRequest request = new StudentRequest("Alice", "alice@example.com", 20);
+        when(studentService.addStudent(any()))
+                .thenThrow(new DataIntegrityViolationException("duplicate key value violates unique constraint"));
+
+        mockMvc.perform(post("/api/students")
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content(objectMapper.writeValueAsString(request)))
+                .andExpect(status().isConflict());
     }
 
     @Test
